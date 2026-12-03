@@ -7,7 +7,7 @@
   <meta name="description" content="Muhammad Junaid Waqar — CS student and builder in Islamabad, Pakistan. C++, Python, data and algorithms.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -62,8 +62,9 @@
 
   <!-- Minimal Sticky Navigation -->
   <header class="site-header">
-    <div class="container header-inner">
+    <div class="header-inner">
       <a href="#top" class="brand" aria-label="Home">
+        <img src="assets/mj-logo.png" alt="" class="brand-logo" width="247" height="149" aria-hidden="true">
         <span>JUNAID WAQAR</span>
       </a>
 
@@ -172,6 +173,28 @@
             </div>
           </div>
         </div>
+      </section>
+    </div>
+
+    <!-- Page 2: Data Analyst Editorial Showcase (Pinned Dwell Runway) -->
+    <div class="analyst-dwell" id="analyst-dwell">
+      <section class="section-track section-layer layer-analyst" id="analyst" data-stage="01 / ANALYST">
+        <div class="container analyst-stage">
+          <h2 class="analyst-word analyst-left" id="analyst-left">DATA</h2>
+
+          <figure class="analyst-portrait" id="analyst-portrait">
+            <img
+              src="assets/analyst-cutout.png"
+              alt="Muhammad Junaid Waqar — Data Analyst"
+              width="1024"
+              height="686"
+              loading="eager"
+            >
+          </figure>
+
+          <h2 class="analyst-word analyst-right" id="analyst-right">ANALYST</h2>
+        </div>
+        <div class="analyst-bottom-fade" aria-hidden="true"></div>
       </section>
     </div>
 
@@ -310,36 +333,38 @@
       </div>
     </section>
 
-    <!-- Tech Stack / Toolkit (Layer 3: Contrasting Mist Surface) -->
-    <section class="section section-track section-layer layer-contrast" id="skills" data-stage="02 / TOOLKIT">
-      <div class="container">
-        <header class="section-header reveal-up">
-          <div>
-            <p class="section-index mono">02 / TECH STACK</p>
-            <h2>My toolkit.</h2>
-          </div>
-          <p class="section-caption mono">CORE &amp; LEARNING</p>
-        </header>
-
-        <div class="toolkit-layout">
-          <div class="panel reveal-up">
-            <div class="panel-head">
-              <h3>Languages &amp; libraries</h3>
-              <span class="mono muted-text">IN USE</span>
+    <!-- Tech Stack / Toolkit (Layer 3: Contrasting Mist Surface with Extended Scroll Dwell) -->
+    <div class="sticky-dwell">
+      <section class="section section-track section-layer layer-contrast" id="skills" data-stage="02 / TOOLKIT">
+        <div class="container">
+          <header class="section-header reveal-up">
+            <div>
+              <p class="section-index mono">02 / TECH STACK</p>
+              <h2>My toolkit.</h2>
             </div>
-            <div class="skills-grid" id="skills-list"></div>
-          </div>
+            <p class="section-caption mono">CORE &amp; LEARNING</p>
+          </header>
 
-          <div class="panel reveal-up">
-            <div class="panel-head">
-              <h3>Currently learning</h3>
-              <span class="mono muted-text">IN PROGRESS</span>
+          <div class="toolkit-layout">
+            <div class="panel reveal-up">
+              <div class="panel-head">
+                <h3>Languages &amp; libraries</h3>
+                <span class="mono muted-text">IN USE</span>
+              </div>
+              <div class="skills-grid" id="skills-list"></div>
             </div>
-            <div class="learning-list" id="learning-list"></div>
+
+            <div class="panel reveal-up">
+              <div class="panel-head">
+                <h3>Currently learning</h3>
+                <span class="mono muted-text">IN PROGRESS</span>
+              </div>
+              <div class="learning-list" id="learning-list"></div>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     <!-- Journey (Layer 4: Deep Obsidian Return) -->
     <section class="section section-track section-layer layer-journey" id="journey" data-stage="03 / JOURNEY">

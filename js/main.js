@@ -5,6 +5,19 @@
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // Reload site at top when tapping/clicking JUNAID WAQAR in the header
+  const brandLink = $('.brand');
+  if (brandLink) {
+    brandLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (window.location.hash) {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      window.scrollTo(0, 0);
+      window.location.reload();
+    });
+  }
+
   // Reload Intro Shutter Sequence (00% -> 100%, then lift curtain & reveal hero)
   const pageIntro = $('#page-intro');
   const introPct = $('#intro-pct');
@@ -50,9 +63,9 @@
   ];
 
   const learningSkills = [
-    ['powerbi', 'Power BI', 'Business intelligence'],
-    ['tableau', 'Tableau', 'Data visualization'],
-    ['sql', 'SQL', 'Databases']
+    ['powerbi', 'Power BI', 'Business intelligence', 36],
+    ['tableau', 'Tableau', 'Data visualization', 0],
+    ['sql', 'SQL', 'Databases', 0]
   ];
 
   const allMarquee = [...coreSkills, ...learningSkills.map(([id, name]) => [id, name])];
@@ -76,8 +89,8 @@
   if (learningList) {
     learningList.innerHTML = learningSkills
       .map(
-        ([id, name, sub]) =>
-          `<div class="learn-row">${icon(id)}<div><strong>${name}</strong><small>${sub}</small></div><span class="pulse-dot" aria-hidden="true"></span></div>`
+        ([id, name, sub, pct]) =>
+          `<div class="learn-row" tabindex="0" style="--pct:${pct}%">${icon(id)}<div class="learn-slot"><div class="learn-front"><strong>${name}</strong><small>${sub}</small></div><div class="learn-back" aria-hidden="true"><div class="learn-progress-head"><span class="mono">${name}</span><span class="mono learn-pct">${pct}%</span></div><div class="learn-track"><span class="learn-fill"></span></div></div></div><span class="pulse-dot" aria-hidden="true"></span></div>`
       )
       .join('');
   }
@@ -160,6 +173,25 @@
     });
   }
 
+  // Subtle Cursor-Following Glow Beneath Navbar
+  const siteHeader = $('.site-header');
+  if (siteHeader && !reducedMotion) {
+    siteHeader.addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerType !== 'mouse') return;
+        const rect = siteHeader.getBoundingClientRect();
+        siteHeader.style.setProperty('--nav-x', `${(e.clientX - rect.left).toFixed(1)}px`);
+        siteHeader.style.setProperty('--nav-y', `${(e.clientY - rect.top).toFixed(1)}px`);
+        siteHeader.style.setProperty('--nav-glow', '1');
+      },
+      { passive: true }
+    );
+    siteHeader.addEventListener('pointerleave', () => {
+      siteHeader.style.setProperty('--nav-glow', '0');
+    });
+  }
+
   // Metric Counter Animation
   function animateCounter(el) {
     const target = Number(el.dataset.count || 0);
@@ -230,7 +262,7 @@
   const updateStickyOffsets = () => {
     if (reducedMotion) return;
     const vh = window.innerHeight;
-    const headerH = window.innerWidth <= 760 ? 62 : 68;
+    const headerH = window.innerWidth <= 760 ? 74 : 84;
     sectionLayers.forEach((layer) => {
       const h = layer.offsetHeight;
       if (h + headerH <= vh) {
@@ -300,9 +332,18 @@
         const factor = Number(el.dataset.parallax || 0);
         el.style.transform = `translateX(${scrollY * factor}px)`;
       });
-      if (marqueeTrack) {
-        const loopWidth = marqueeTrack.scrollWidth / 3 || 1;
-        marqueeTrack.style.transform = `translateX(${-((scrollY * 0.38) % loopWidth)}px)`;
+
+      // Page 2 (#analyst): slower, pinned scroll-driven entrance (handled by smooth lerp loop below)
+      const analystDwell = $('#analyst-dwell');
+      if (analystDwell && typeof updateAnalystTarget === 'function') {
+        const dRect = analystDwell.getBoundingClientRect();
+        const vh = window.innerHeight;
+        const travel = Math.max(200, analystDwell.offsetHeight - vh);
+        // Starts when section is ~60% in view, finishes at 68% of pinned dwell
+        const startTop = vh * 0.42;
+        const endTop = -travel * 0.68;
+        const rawT = Math.max(0, Math.min(1, (startTop - dRect.top) / Math.max(1, startTop - endTop)));
+        updateAnalystTarget(1 - Math.pow(1 - rawT, 2.2));
       }
 
       // Depth recession when next sticky layer glides up over current layer
@@ -328,9 +369,135 @@
     requestAnimationFrame(onScrollFrame);
   }
 
+  // Smoothly Damped Loop for Page 2 (#analyst: DATA from left, ANALYST from right, photo from downward)
+  const analystLeft = $('#analyst-left');
+  const analystRight = $('#analyst-right');
+  const analystPortrait = $('#analyst-portrait');
+  let analystTargetEase = 0;
+  let analystCurrentEase = 0;
+  let analystRaf = null;
+
+  function applyAnalystTransforms(ease) {
+    if (!analystLeft || !analystRight || !analystPortrait) return;
+    const slideDist = (1 - ease) * 44;
+    const riseY = (1 - ease) * 240;
+
+    analystLeft.style.transform = `translate3d(${-slideDist.toFixed(2)}vw, 0, 0)`;
+    analystLeft.style.opacity = Math.min(1, ease * 1.15).toFixed(3);
+    analystRight.style.transform = `translate3d(${slideDist.toFixed(2)}vw, 0, 0)`;
+    analystRight.style.opacity = Math.min(1, ease * 1.15).toFixed(3);
+    analystPortrait.style.transform = `translate3d(0, ${riseY.toFixed(1)}px, 0)`;
+    analystPortrait.style.opacity = Math.min(1, ease * 1.25).toFixed(3);
+  }
+
+  function tickAnalyst() {
+    analystCurrentEase += (analystTargetEase - analystCurrentEase) * 0.055;
+    applyAnalystTransforms(analystCurrentEase);
+    if (Math.abs(analystTargetEase - analystCurrentEase) > 0.001) {
+      analystRaf = requestAnimationFrame(tickAnalyst);
+    } else {
+      analystCurrentEase = analystTargetEase;
+      applyAnalystTransforms(analystCurrentEase);
+      analystRaf = null;
+    }
+  }
+
+  function updateAnalystTarget(nextEase) {
+    analystTargetEase = nextEase;
+    if (!analystRaf) {
+      analystRaf = requestAnimationFrame(tickAnalyst);
+    }
+  }
+
+  if (!reducedMotion && analystLeft && analystRight && analystPortrait) {
+    applyAnalystTransforms(0);
+  }
+
   window.addEventListener('scroll', requestScrollFrame, { passive: true });
   window.addEventListener('resize', requestScrollFrame);
   onScrollFrame();
+
+  // Middle-Section Smart Navbar Hide/Show:
+  // - Always visible near top (<220px) and bottom (<260px from end)
+  // - Vanishes when scrolling down in the middle of the site
+  // - On upward scroll in the middle, stays hidden while scrolling;
+  //   appears on scroll stop ONLY if it was a small upward scroll (<= 260px).
+  if (siteHeader) {
+    let lastNavY = window.scrollY || document.documentElement.scrollTop;
+    let upScrollDist = 0;
+    let navStopTimer = null;
+
+    const updateNavbarVisibility = () => {
+      const y = window.scrollY || document.documentElement.scrollTop;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const inTopZone = y < 220;
+      const inBottomZone = maxScroll - y < 260;
+      const menuOpen = mobileMenu && mobileMenu.classList.contains('is-open');
+
+      if (inTopZone || inBottomZone || menuOpen) {
+        clearTimeout(navStopTimer);
+        upScrollDist = 0;
+        siteHeader.classList.remove('is-nav-hidden');
+        lastNavY = y;
+        return;
+      }
+
+      const dy = y - lastNavY;
+      lastNavY = y;
+
+      if (dy > 2) {
+        // Scrolling down in middle -> vanish immediately
+        clearTimeout(navStopTimer);
+        upScrollDist = 0;
+        siteHeader.classList.add('is-nav-hidden');
+      } else if (dy < -1) {
+        // Scrolling up in middle -> accumulate upward distance; wait for scroll stop
+        upScrollDist += Math.abs(dy);
+        clearTimeout(navStopTimer);
+        navStopTimer = setTimeout(() => {
+          if (upScrollDist > 8 && upScrollDist <= 260) {
+            siteHeader.classList.remove('is-nav-hidden');
+          }
+          upScrollDist = 0;
+        }, 160);
+      }
+    };
+
+    window.addEventListener('scroll', updateNavbarVisibility, { passive: true });
+  }
+
+  // Continuous Leftward Skills Marquee (Pauses smoothly on hover, resumes on mouse leave)
+  const marqueeStrip = $('.marquee-strip');
+  if (marqueeTrack && marqueeStrip && !reducedMotion) {
+    let marqueeOffset = 0;
+    let marqueeHovered = false;
+    let speedFactor = 1;
+    let lastTs = performance.now();
+
+    marqueeStrip.addEventListener('mouseenter', () => {
+      marqueeHovered = true;
+    });
+    marqueeStrip.addEventListener('mouseleave', () => {
+      marqueeHovered = false;
+    });
+
+    const tickMarquee = (now) => {
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+
+      const targetFactor = marqueeHovered ? 0 : 1;
+      speedFactor += (targetFactor - speedFactor) * 0.14;
+
+      if (speedFactor > 0.002) {
+        const loopWidth = marqueeTrack.scrollWidth / 3 || 1;
+        marqueeOffset = (marqueeOffset + 48 * speedFactor * dt) % loopWidth;
+        marqueeTrack.style.transform = `translate3d(${-marqueeOffset.toFixed(2)}px, 0, 0)`;
+      }
+
+      requestAnimationFrame(tickMarquee);
+    };
+    requestAnimationFrame(tickMarquee);
+  }
 
   // Subtle Magnetic Buttons
   if (!reducedMotion) {
@@ -347,7 +514,8 @@
       });
     });
 
-    // Portrait Cutout Hover 3D Tilt & Floating Parallax
+    // Portrait Cutout Hover 3D Tilt, Floating Parallax & Backside Glow Boost
+    const heroStageEl = $('.hero-stage');
     const portraitImg = $('#hero-portrait img');
     if (portraitImg) {
       let targetX = 0;
@@ -403,6 +571,7 @@
         targetRx = -ny * 5;
         targetScale = 1.045;
         portraitImg.classList.add('is-hovered');
+        if (heroStageEl) heroStageEl.classList.add('is-glow-boost');
         startPortraitLoop();
       });
 
@@ -413,7 +582,18 @@
         targetRy = 0;
         targetScale = 1;
         portraitImg.classList.remove('is-hovered');
+        if (heroStageEl) heroStageEl.classList.remove('is-glow-boost');
         startPortraitLoop();
+      });
+    }
+
+    const analystImg = $('#analyst-portrait img');
+    if (analystImg && analystPortrait) {
+      analystImg.addEventListener('pointerenter', () => {
+        analystPortrait.classList.add('is-glow-boost');
+      });
+      analystImg.addEventListener('pointerleave', () => {
+        analystPortrait.classList.remove('is-glow-boost');
       });
     }
   }
@@ -662,9 +842,9 @@
           const el = target.closest('a, button');
           const isExternal = el && el.getAttribute('target') === '_blank';
           setCursorState('is-pointer', isExternal ? 'OPEN ↗' : '');
-        } else if (target.closest('#hero-portrait img')) {
+        } else if (target.closest('#hero-portrait img, #analyst-portrait img')) {
           setCursorState('is-portrait', 'JW');
-        } else if (target.closest('.project-card, .skill-tile, .milestone-card')) {
+        } else if (target.closest('.project-card, .skill-tile, .learn-row, .milestone-card, .marquee-strip .chip')) {
           setCursorState('is-card', '');
         } else {
           setCursorState('', '');
