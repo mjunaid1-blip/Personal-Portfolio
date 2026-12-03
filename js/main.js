@@ -130,6 +130,36 @@
     });
   }
 
+  // Mobile Navigation Drawer
+  const menuBtn = $('#menu-toggle');
+  const mobileMenu = $('#mobile-menu');
+  if (menuBtn && mobileMenu) {
+    const closeMenu = () => {
+      menuBtn.setAttribute('aria-expanded', 'false');
+      mobileMenu.classList.remove('is-open');
+      mobileMenu.hidden = true;
+    };
+
+    menuBtn.addEventListener('click', () => {
+      const isOpen = menuBtn.getAttribute('aria-expanded') === 'true';
+      if (isOpen) {
+        closeMenu();
+      } else {
+        menuBtn.setAttribute('aria-expanded', 'true');
+        mobileMenu.hidden = false;
+        mobileMenu.classList.add('is-open');
+      }
+    });
+
+    $$('#mobile-menu a').forEach((link) => {
+      link.addEventListener('click', closeMenu);
+    });
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 760) closeMenu();
+    });
+  }
+
   // Metric Counter Animation
   function animateCounter(el) {
     const target = Number(el.dataset.count || 0);
@@ -168,7 +198,7 @@
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
           const id = entry.target.id;
-          $$('.nav-links a').forEach((a) => {
+          $$('.nav-links a, #mobile-menu a').forEach((a) => {
             a.classList.toggle('active', a.getAttribute('href') === `#${id}`);
           });
         });
@@ -183,7 +213,38 @@
     });
   }
 
-  // Scroll Choreography Loop (Progress bar, Three.js sync, Hero Parallax, Marquee)
+  // Split JUNAID WAQAR wordmark & brand into individual hoverable letters
+  const splitLetters = (el) => {
+    if (!el) return;
+    const text = el.textContent || '';
+    el.innerHTML = Array.from(text)
+      .map((ch) => (ch === ' ' ? '<span class="char-space">&nbsp;</span>' : `<span class="char">${ch}</span>`))
+      .join('');
+  };
+  splitLetters($('.word-left'));
+  splitLetters($('.word-right'));
+  splitLetters($('.brand span'));
+
+  // Dynamic Sticky Section Pinning + Depth Separation (Venus-style curtain wipe)
+  const sectionLayers = $$('.section-layer');
+  const updateStickyOffsets = () => {
+    if (reducedMotion) return;
+    const vh = window.innerHeight;
+    const headerH = window.innerWidth <= 760 ? 62 : 68;
+    sectionLayers.forEach((layer) => {
+      const h = layer.offsetHeight;
+      if (h + headerH <= vh) {
+        layer.style.top = `${headerH}px`;
+      } else {
+        layer.style.top = `${Math.round(vh - h)}px`;
+      }
+    });
+  };
+  updateStickyOffsets();
+  window.addEventListener('load', updateStickyOffsets);
+  window.addEventListener('resize', updateStickyOffsets);
+
+  // Scroll Choreography Loop (Progress bar, Three.js sync, Hero Parallax, Marquee, Sticky Depth)
   const progressBar = $('#progress-bar');
   const scrollPct = $('#scroll-pct');
   const sceneState = $('#scene-state');
@@ -243,6 +304,21 @@
         const loopWidth = marqueeTrack.scrollWidth / 3 || 1;
         marqueeTrack.style.transform = `translateX(${-((scrollY * 0.38) % loopWidth)}px)`;
       }
+
+      // Depth recession when next sticky layer glides up over current layer
+      const vh = window.innerHeight;
+      sectionLayers.forEach((layer, idx) => {
+        const next = sectionLayers[idx + 1];
+        if (!next) {
+          layer.style.transform = '';
+          layer.style.opacity = '';
+          return;
+        }
+        const nextTop = next.getBoundingClientRect().top;
+        const overlap = Math.max(0, Math.min(1, (vh - nextTop) / vh));
+        layer.style.transform = overlap > 0 ? `scale(${(1 - overlap * 0.04).toFixed(4)})` : '';
+        layer.style.opacity = overlap > 0 ? String((1 - overlap * 0.35).toFixed(3)) : '';
+      });
     }
   }
 
