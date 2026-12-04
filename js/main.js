@@ -315,50 +315,31 @@
 
     if (!reducedMotion) {
       if (heroPortrait) {
-        const lift = Math.min(scrollY * 0.07, 110);
-        const shrink = Math.max(0.92, 1 - scrollY * 0.00014);
+        const lift = Math.min(scrollY * 0.06, 80);
+        const shrink = Math.max(0.94, 1 - scrollY * 0.0001);
         heroPortrait.style.transform = `translate3d(0, ${-lift}px, 0) scale(${shrink})`;
-      }
-      if (heroPortraitImg && Array.isArray(window.PORTRAIT_PARTICLES) && window.PORTRAIT_PARTICLES.length > 0 && typeof THREE !== 'undefined') {
-        // Slowly crossfade solid photo out as WebGL portrait particles emerge
-        const fadeOut = heroRatio <= 0.02 ? 1 : heroRatio >= 0.42 ? 0 : 1 - (heroRatio - 0.02) / 0.4;
-        heroPortraitImg.style.opacity = String(fadeOut);
-        heroPortraitImg.classList.toggle('is-dissolved', heroRatio > 0.36);
-        if (heroBottomFade) {
-          heroBottomFade.style.opacity = String(fadeOut);
-        }
       }
       parallaxWords.forEach((el) => {
         const factor = Number(el.dataset.parallax || 0);
         el.style.transform = `translateX(${scrollY * factor}px)`;
       });
 
-      // Page 2 (#analyst): slower, pinned scroll-driven entrance (handled by smooth lerp loop below)
-      const analystDwell = $('#analyst-dwell');
-      if (analystDwell && typeof updateAnalystTarget === 'function') {
-        const dRect = analystDwell.getBoundingClientRect();
-        const vh = window.innerHeight;
-        const travel = Math.max(200, analystDwell.offsetHeight - vh);
-        // Starts when section is ~60% in view, finishes at 68% of pinned dwell
-        const startTop = vh * 0.42;
-        const endTop = -travel * 0.68;
-        const rawT = Math.max(0, Math.min(1, (startTop - dRect.top) / Math.max(1, startTop - endTop)));
-        updateAnalystTarget(1 - Math.pow(1 - rawT, 2.2));
-      }
-
-      // Depth recession when next sticky layer glides up over current layer
+      // Depth recession when next sticky layer glides up over current layer (fade out fully to avoid ghosting)
       const vh = window.innerHeight;
       sectionLayers.forEach((layer, idx) => {
         const next = sectionLayers[idx + 1];
         if (!next) {
           layer.style.transform = '';
           layer.style.opacity = '';
+          layer.style.visibility = '';
           return;
         }
         const nextTop = next.getBoundingClientRect().top;
         const overlap = Math.max(0, Math.min(1, (vh - nextTop) / vh));
         layer.style.transform = overlap > 0 ? `scale(${(1 - overlap * 0.04).toFixed(4)})` : '';
-        layer.style.opacity = overlap > 0 ? String((1 - overlap * 0.35).toFixed(3)) : '';
+        const op = overlap > 0.85 ? 0 : 1 - overlap * 0.65;
+        layer.style.opacity = overlap > 0 ? String(Math.max(0, op).toFixed(3)) : '';
+        layer.style.visibility = overlap > 0.92 ? 'hidden' : '';
       });
     }
   }
@@ -367,50 +348,6 @@
     if (scrollQueued) return;
     scrollQueued = true;
     requestAnimationFrame(onScrollFrame);
-  }
-
-  // Smoothly Damped Loop for Page 2 (#analyst: DATA from left, ANALYST from right, photo from downward)
-  const analystLeft = $('#analyst-left');
-  const analystRight = $('#analyst-right');
-  const analystPortrait = $('#analyst-portrait');
-  let analystTargetEase = 0;
-  let analystCurrentEase = 0;
-  let analystRaf = null;
-
-  function applyAnalystTransforms(ease) {
-    if (!analystLeft || !analystRight || !analystPortrait) return;
-    const slideDist = (1 - ease) * 44;
-    const riseY = (1 - ease) * 240;
-
-    analystLeft.style.transform = `translate3d(${-slideDist.toFixed(2)}vw, 0, 0)`;
-    analystLeft.style.opacity = Math.min(1, ease * 1.15).toFixed(3);
-    analystRight.style.transform = `translate3d(${slideDist.toFixed(2)}vw, 0, 0)`;
-    analystRight.style.opacity = Math.min(1, ease * 1.15).toFixed(3);
-    analystPortrait.style.transform = `translate3d(0, ${riseY.toFixed(1)}px, 0)`;
-    analystPortrait.style.opacity = Math.min(1, ease * 1.25).toFixed(3);
-  }
-
-  function tickAnalyst() {
-    analystCurrentEase += (analystTargetEase - analystCurrentEase) * 0.055;
-    applyAnalystTransforms(analystCurrentEase);
-    if (Math.abs(analystTargetEase - analystCurrentEase) > 0.001) {
-      analystRaf = requestAnimationFrame(tickAnalyst);
-    } else {
-      analystCurrentEase = analystTargetEase;
-      applyAnalystTransforms(analystCurrentEase);
-      analystRaf = null;
-    }
-  }
-
-  function updateAnalystTarget(nextEase) {
-    analystTargetEase = nextEase;
-    if (!analystRaf) {
-      analystRaf = requestAnimationFrame(tickAnalyst);
-    }
-  }
-
-  if (!reducedMotion && analystLeft && analystRight && analystPortrait) {
-    applyAnalystTransforms(0);
   }
 
   window.addEventListener('scroll', requestScrollFrame, { passive: true });
@@ -515,9 +452,8 @@
     });
 
     // Portrait Cutout Hover 3D Tilt, Floating Parallax & Backside Glow Boost
-    const heroStageEl = $('.hero-stage');
-    const portraitImg = $('#hero-portrait img');
-    if (portraitImg) {
+    const attachPortraitTilt = (imgEl, stageEl, baseOffsetX) => {
+      if (!imgEl) return;
       let targetX = 0;
       let targetY = 0;
       let targetRx = 0;
@@ -537,8 +473,9 @@
         curRy += (targetRy - curRy) * 0.12;
         curScale += (targetScale - curScale) * 0.12;
 
-        portraitImg.style.transform =
-          `translateX(-4.2%) perspective(900px) translate3d(${curX.toFixed(2)}px, ${curY.toFixed(2)}px, 0) ` +
+        const prefix = baseOffsetX ? `translateX(${baseOffsetX}) ` : '';
+        imgEl.style.transform =
+          `${prefix}perspective(900px) translate3d(${curX.toFixed(2)}px, ${curY.toFixed(2)}px, 0) ` +
           `rotateX(${curRx.toFixed(2)}deg) rotateY(${curRy.toFixed(2)}deg) scale(${curScale.toFixed(4)})`;
 
         const settled =
@@ -559,9 +496,9 @@
         if (!portraitRaf) portraitRaf = requestAnimationFrame(tickPortrait);
       };
 
-      portraitImg.addEventListener('pointermove', (e) => {
+      imgEl.addEventListener('pointermove', (e) => {
         if (e.pointerType === 'touch') return;
-        const rect = portraitImg.getBoundingClientRect();
+        const rect = imgEl.getBoundingClientRect();
         const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1));
         const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
 
@@ -570,31 +507,186 @@
         targetRy = nx * 7.5;
         targetRx = -ny * 5;
         targetScale = 1.045;
-        portraitImg.classList.add('is-hovered');
-        if (heroStageEl) heroStageEl.classList.add('is-glow-boost');
+        imgEl.classList.add('is-hovered');
+        if (stageEl) stageEl.classList.add('is-glow-boost');
         startPortraitLoop();
       });
 
-      portraitImg.addEventListener('pointerleave', () => {
+      imgEl.addEventListener('pointerleave', () => {
         targetX = 0;
         targetY = 0;
         targetRx = 0;
         targetRy = 0;
         targetScale = 1;
-        portraitImg.classList.remove('is-hovered');
-        if (heroStageEl) heroStageEl.classList.remove('is-glow-boost');
+        imgEl.classList.remove('is-hovered');
+        if (stageEl) stageEl.classList.remove('is-glow-boost');
         startPortraitLoop();
       });
+    };
+
+    const primaryStageEl = $('#hero-primary-stage');
+    const heroStageEl = $('#hero-stage');
+    attachPortraitTilt($('#hero-portrait img'), primaryStageEl, '-4.2%');
+    attachPortraitTilt($('#aspiring-portrait img'), heroStageEl, '');
+
+    // Gentle Mouse Parallax on Hero Editorial Headlines
+    const depthEls = $$('.hero-editorial-title [data-depth]');
+    if (heroStageEl && depthEls.length > 0) {
+      let targetPx = 0;
+      let targetPy = 0;
+      let curPx = 0;
+      let curPy = 0;
+      let depthRaf = null;
+
+      const tickDepth = () => {
+        curPx += (targetPx - curPx) * 0.08;
+        curPy += (targetPy - curPy) * 0.08;
+        depthEls.forEach((el) => {
+          const d = Number(el.dataset.depth || 0);
+          const tx = curPx * d * 420;
+          const ty = curPy * d * 260;
+          el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0)`;
+        });
+        if (Math.abs(targetPx - curPx) > 0.002 || Math.abs(targetPy - curPy) > 0.002) {
+          depthRaf = requestAnimationFrame(tickDepth);
+        } else {
+          depthRaf = null;
+        }
+      };
+
+      heroStageEl.addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        const r = heroStageEl.getBoundingClientRect();
+        targetPx = ((e.clientX - r.left) / r.width) * 2 - 1;
+        targetPy = ((e.clientY - r.top) / r.height) * 2 - 1;
+        if (!depthRaf) depthRaf = requestAnimationFrame(tickDepth);
+      }, { passive: true });
+
+      heroStageEl.addEventListener('pointerleave', () => {
+        targetPx = 0;
+        targetPy = 0;
+        if (!depthRaf) depthRaf = requestAnimationFrame(tickDepth);
+      });
+    }
+  }
+
+  // Hero 3D Dotted Data Wave Canvas + Moving Glowing Nodes
+  const waveCanvas = $('#hero-wave-canvas');
+  if (waveCanvas) {
+    const wctx = waveCanvas.getContext('2d');
+    const isLowPower = window.innerWidth < 768 || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+    const cols = isLowPower ? 48 : 84;
+    const rows = isLowPower ? 12 : 20;
+    let cw = 0;
+    let ch = 0;
+    let waveMouseX = 0;
+    let waveMouseY = 0;
+
+    const resizeWave = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, isLowPower ? 1.25 : 1.75);
+      const rect = waveCanvas.getBoundingClientRect();
+      cw = rect.width || window.innerWidth;
+      ch = rect.height || window.innerHeight;
+      waveCanvas.width = Math.round(cw * dpr);
+      waveCanvas.height = Math.round(ch * dpr);
+      wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resizeWave();
+    window.addEventListener('resize', resizeWave);
+
+    if (!reducedMotion) {
+      window.addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        waveMouseX = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+        waveMouseY = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+      }, { passive: true });
     }
 
-    const analystImg = $('#analyst-portrait img');
-    if (analystImg && analystPortrait) {
-      analystImg.addEventListener('pointerenter', () => {
-        analystPortrait.classList.add('is-glow-boost');
+    const nodeSpecs = [
+      { u: 0.12, v: 0.38, speed: 0.018, stem: 34 },
+      { u: 0.74, v: 0.48, speed: -0.014, stem: 42 },
+      { u: 0.84, v: 0.30, speed: 0.012, stem: 30 },
+      { u: 0.92, v: 0.56, speed: -0.016, stem: 38 }
+    ];
+
+    const renderWave = (nowMs) => {
+      const t = reducedMotion ? 0.6 : nowMs * 0.00085;
+      wctx.clearRect(0, 0, cw, ch);
+
+      const isLight = root.dataset.theme === 'light';
+      const dotRgb = isLight ? '18,20,25' : '255,255,255';
+      const baseTop = ch * 0.68;
+      const spreadY = ch * 0.32;
+      const tiltX = waveMouseX * 14;
+      const tiltY = waveMouseY * 8;
+
+      const evalWave = (u, v) => {
+        const nx = (u - 0.5) * 2;
+        const crest =
+          Math.sin(u * 9.5 + t) * 24 +
+          Math.cos(v * 6.0 - t * 0.75) * 16 +
+          Math.sin((u + v) * 11.0 + t * 0.6) * 9;
+        // Lift gently toward outer left/right edges like reference wave
+        const edgeLift = Math.pow(Math.abs(nx), 1.65) * (ch * 0.14);
+        const px = u * cw + tiltX * (0.4 + v * 0.6);
+        const py = baseTop + v * spreadY - crest - edgeLift + tiltY * v;
+        return { px, py };
+      };
+
+      for (let r = 0; r < rows; r++) {
+        const v = r / Math.max(1, rows - 1);
+        const perspective = 0.55 + v * 0.45;
+        const alpha = (0.14 + v * 0.38) * (1 - Math.abs(v - 0.55) * 0.35);
+        wctx.fillStyle = `rgba(${dotRgb},${alpha.toFixed(3)})`;
+
+        for (let c = 0; c < cols; c++) {
+          const u = c / Math.max(1, cols - 1);
+          const { px, py } = evalWave(u, v);
+          const radius = 0.8 + perspective * 0.85;
+          wctx.beginPath();
+          wctx.arc(px, py, radius, 0, Math.PI * 2);
+          wctx.fill();
+        }
+      }
+
+      // Draw glowing data nodes on thin vertical stems moving along the wave
+      nodeSpecs.forEach((spec, idx) => {
+        const movingU = ((spec.u + (reducedMotion ? 0 : t * spec.speed)) % 1 + 1) % 1;
+        const { px, py } = evalWave(movingU, spec.v);
+        const headY = py - spec.stem;
+
+        wctx.strokeStyle = `rgba(${dotRgb},0.34)`;
+        wctx.lineWidth = 1;
+        wctx.beginPath();
+        wctx.moveTo(px, py);
+        wctx.lineTo(px, headY);
+        wctx.stroke();
+
+        const glowR = 7 + Math.sin(t * 2 + idx) * 1.5;
+        const grad = wctx.createRadialGradient(px, headY, 0, px, headY, glowR);
+        grad.addColorStop(0, `rgba(${dotRgb},0.95)`);
+        grad.addColorStop(0.4, `rgba(${dotRgb},0.35)`);
+        grad.addColorStop(1, `rgba(${dotRgb},0)`);
+        wctx.fillStyle = grad;
+        wctx.beginPath();
+        wctx.arc(px, headY, glowR, 0, Math.PI * 2);
+        wctx.fill();
+
+        wctx.fillStyle = `rgba(${dotRgb},1)`;
+        wctx.beginPath();
+        wctx.arc(px, headY, 2.2, 0, Math.PI * 2);
+        wctx.fill();
       });
-      analystImg.addEventListener('pointerleave', () => {
-        analystPortrait.classList.remove('is-glow-boost');
-      });
+
+      if (!reducedMotion) {
+        requestAnimationFrame(renderWave);
+      }
+    };
+
+    if (reducedMotion) {
+      renderWave(0);
+    } else {
+      requestAnimationFrame(renderWave);
     }
   }
 
@@ -842,7 +934,7 @@
           const el = target.closest('a, button');
           const isExternal = el && el.getAttribute('target') === '_blank';
           setCursorState('is-pointer', isExternal ? 'OPEN ↗' : '');
-        } else if (target.closest('#hero-portrait img, #analyst-portrait img')) {
+        } else if (target.closest('#hero-portrait img, #aspiring-portrait img')) {
           setCursorState('is-portrait', 'JW');
         } else if (target.closest('.project-card, .skill-tile, .learn-row, .milestone-card, .marquee-strip .chip')) {
           setCursorState('is-card', '');
